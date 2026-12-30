@@ -24,6 +24,8 @@ The optional TONE3000 key (`.env.example`) is not needed to work on the app.
 
 ## Where the code is
 
+[How Calco works](docs/architecture.md) follows a song through these files.
+
 | Path | What it does |
 | --- | --- |
 | `src/ui/` | Screens and controls (Preact) |
