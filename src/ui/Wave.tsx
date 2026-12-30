@@ -38,7 +38,23 @@ export function Wave({ audio, color, position, label }: Props) {
     draw();
     const o = new ResizeObserver(draw);
     o.observe(el);
-    return () => o.disconnect();
+
+    // Zoom or a screen change can leave the canvas's CSS size unchanged.
+    let resolution: MediaQueryList;
+    const watchResolution = () => {
+      resolution = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      resolution.addEventListener('change', onChange, { once: true });
+    };
+    const onChange = () => {
+      watchResolution();
+      draw();
+    };
+    watchResolution();
+
+    return () => {
+      o.disconnect();
+      resolution.removeEventListener('change', onChange);
+    };
   }, [audio, color]);
 
   useEffect(() => {
