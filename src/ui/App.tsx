@@ -8,6 +8,7 @@ import * as s from '../store';
 import { DELAY_MAX, DELAY_MIN } from '../share';
 import { canListen } from '../audio/listen';
 import { searchSongs, youtubeUrl, type Found } from '../search';
+import { readStart, showTime, type StartError } from '../parse-time';
 import { t3kEnabled } from '../tone3000';
 import { AmpDrawing } from './AmpDrawing';
 import { Curve } from './Curve';
@@ -317,6 +318,52 @@ function HeroDrawing() {
   );
 }
 
+/** A field to type the start of the part, for songs where dragging is not exact enough. */
+function StartField({ start, last, onMove }: { start: number; last: number; onMove: (start: number) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  // What is typed belongs to one position: once the frame moves, the field shows the new start again.
+  const typed = useSignal<{ text: string; start: number; last: number; error?: StartError } | null>(null);
+  const now = typed.value?.start === start && typed.value.last === last ? typed.value : null;
+  return (
+    <form
+      class="start"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!now) return;
+        const to = readStart(now.text, last);
+        if (typeof to === 'number') {
+          typed.value = null;
+          onMove(to);
+          return;
+        }
+        typed.value = { ...now, error: to };
+        input.current!.focus();
+      }}
+    >
+      <label class="field">
+        {t('startAt')}
+        <input
+          ref={input}
+          type="text"
+          autocomplete="off"
+          value={now?.text ?? showTime(start)}
+          aria-invalid={!!now?.error}
+          aria-describedby={now?.error && 'start-error'}
+          onFocus={(e) => e.currentTarget.select()}
+          onInput={(e) => (typed.value = { text: e.currentTarget.value, start, last })}
+        />
+      </label>
+      <button>{t('startGo')}</button>
+      {now?.error && (
+        <p id="start-error" class="start-error" role="alert">
+          {now.error === 'range' ? t('errStartRange', showTime(last)) : t('errStartFormat')}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function SongSheet() {
   const song = s.song.value!;
   const duration = song.left.length / 44100;
@@ -409,6 +456,16 @@ function SongSheet() {
               ))}
             </select>
           </label>
+          {duration > r.length && (
+            <StartField
+              start={r.start}
+              last={duration - r.length}
+              onMove={(start) => {
+                if (s.previewing.value) s.stopAll();
+                move(start);
+              }}
+            />
+          )}
           {s.stage.value === 'song' && <p class="hint">{t('pick')}</p>}
         </div>
       )}

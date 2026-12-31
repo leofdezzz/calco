@@ -43,6 +43,10 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--carbon); width
 .field { display: inline-flex; align-items: center; gap: 8px; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .hint { font-size: 0.95rem; }
+.start { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.start input { font: 600 1rem/1.2 var(--body); color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 4px; padding: 9px 10px; width: 6em; }
+.start input[aria-invalid='true'] { border-color: var(--pen); }
+.start-error { flex-basis: 100%; font-size: 0.95rem; }
 
 /* Sheets */
 .sheet { position: relative; padding: clamp(20px, 2.6vw, 38px); }
