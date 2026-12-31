@@ -14,23 +14,38 @@ let table: Promise<{ prints: AmpPrint[]; cabs: CabPrint[] }> | null = null;
 let nam: Promise<OfflineNam> | null = null;
 let base = '';
 
+// A failed download is forgotten, so the next request tries again.
 const prints = () =>
-  (table ??= fetch(`${base}prints.json`).then((r) => {
-    if (!r.ok) throw new Error(`prints ${r.status}`);
-    return r.json() as Promise<{ prints: AmpPrint[]; cabs: CabPrint[] }>;
-  }));
+  (table ??= fetch(`${base}prints.json`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`prints ${r.status}`);
+      return r.json() as Promise<{ prints: AmpPrint[]; cabs: CabPrint[] }>;
+    })
+    .catch((err) => {
+      table = null;
+      throw err;
+    }));
 
-async function handle(m: Request): Promise<unknown> {
-  const t = await prints();
+const offlineNam = () =>
+  (nam ??= fetch(`${base}engine/nam-engine.wasm`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`engine ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((bytes) => OfflineNam.create(() => import(/* @vite-ignore */ `${base}engine/nam-worklet.js`), bytes))
+    .catch((err) => {
+      nam = null;
+      throw err;
+    }));
+
+async function handle(m: Request, loading: ReturnType<typeof prints>): Promise<unknown> {
+  const t = await loading;
   if (m.type === 'levels') return levels(t.prints);
   if (m.type === 'match') {
     const print = measure(m.audio);
     return { print, matches: match(print, t.prints, t.cabs), echo: findEcho(m.audio), levels: levels(t.prints) } satisfies MatchReply;
   }
-  nam ??= fetch(`${base}engine/nam-engine.wasm`)
-    .then((r) => r.arrayBuffer())
-    .then((bytes) => OfflineNam.create(() => import(/* @vite-ignore */ `${base}engine/nam-worklet.js`), bytes));
-  const engine = await nam;
+  const engine = await offlineNam();
   await engine.load(m.json);
   const learnt: AmpPrint[] = [];
   for (const riff of m.riffs) {
@@ -48,8 +63,11 @@ async function handle(m: Request): Promise<unknown> {
 let queue: Promise<unknown> = Promise.resolve();
 onmessage = (e: MessageEvent<Request & { base: string }>) => {
   base = e.data.base;
+  // Ask now, not when its turn comes: requests that wait together share one attempt.
+  const loading = prints();
+  loading.catch(() => {}); // the request itself reports the error
   queue = queue.then(() =>
-    handle(e.data).then(
+    handle(e.data, loading).then(
       (value) => postMessage({ id: e.data.id, value }),
       (err) => postMessage({ id: e.data.id, error: err instanceof Error ? err.message : String(err) }),
     ),
