@@ -49,7 +49,13 @@ export function matchLang(tag: string | null | undefined): Lang | undefined {
 }
 
 function initialLang(): Lang {
-  return matchLang(localStorage.getItem('calco-lang')) ?? matchLang(navigator.language) ?? 'en';
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem('calco-lang');
+  } catch {
+    // Site data may be blocked. Use the browser language instead.
+  }
+  return matchLang(saved) ?? matchLang(navigator.language) ?? 'en';
 }
 
 export const lang = signal<Lang>(initialLang());
@@ -57,8 +63,12 @@ export function setLang(l: Lang) {
   const next = matchLang(l);
   if (!next) return;
   lang.value = next;
-  localStorage.setItem('calco-lang', next);
   document.documentElement.lang = next;
+  try {
+    localStorage.setItem('calco-lang', next);
+  } catch {
+    // The selection still applies for this visit.
+  }
 }
 document.documentElement.lang = lang.value;
 
