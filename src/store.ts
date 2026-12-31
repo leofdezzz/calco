@@ -12,6 +12,7 @@ import type { SeparateReply } from './workers/separate';
 import { encodeWav } from './dsp/wav';
 import { num, t, type Key } from './i18n';
 import { loadSession, saveSession } from './session';
+import { namProblem } from './nam-file';
 import { listenToTab, NoTabAudio } from './audio/listen';
 import { ampText, formatSettingsText } from './settings-text';
 import type { Found } from './search';
@@ -504,8 +505,12 @@ function flash(key: Key) {
 
 export async function importNam(f: File): Promise<void> {
   if (!/\.nam$/i.test(f.name)) return openSong(f);
+  error.value = null;
   try {
-    await addAmp({ id: `file-${f.name}`, name: f.name.replace(/\.nam$/i, ''), json: await f.text() });
+    const json = await f.text();
+    const problem = namProblem(json);
+    if (problem) return void fail(problem === 'json' ? 'errNamJson' : 'errNamShape', f.name);
+    await addAmp({ id: `file-${f.name}`, name: f.name.replace(/\.nam$/i, ''), json });
   } catch {
     fail('errNam', f.name);
   }

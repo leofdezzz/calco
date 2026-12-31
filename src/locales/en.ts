@@ -136,6 +136,8 @@ export const text = {
   errSeparate: 'The browser ran out of room to separate this part. Pick a shorter length or close other tabs.',
   errQuiet: 'There is hardly any guitar in this part. Move the frame and trace again.',
   errNam: '{0} is not a NAM capture this engine can load.',
+  errNamJson: '{0} cannot be read. It may be damaged or only partly downloaded. Download it again.',
+  errNamShape: '{0} does not look like a NAM capture. Pick a .nam file made with Neural Amp Modeler.',
   errMic: 'The browser has no access to your input. Allow the microphone for this page and pick "My guitar" again.',
   errAudio: 'Audio could not start. Reload the page and try again.',
   errT3k: 'TONE3000 did not return a tone. Open it again to retry.',
