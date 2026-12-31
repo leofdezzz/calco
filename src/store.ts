@@ -584,6 +584,8 @@ async function persist() {
 // Listening
 
 let recordBuffers: { key: Stereo; guitar: AudioBuffer; song: AudioBuffer; band: AudioBuffer } | null = null;
+stem.subscribe(() => { recordBuffers = null; });
+
 async function buffers() {
   const g = stem.value!;
   if (recordBuffers?.key === g) return recordBuffers;
@@ -592,7 +594,9 @@ async function buffers() {
   const up = LISTEN_LEVEL - activeLevel(mono(g));
   const mixUp = LISTEN_LEVEL + 3 - activeLevel(mono(mix));
   const [guitar, full, rest] = await Promise.all([playable(g, up), playable(mix, mixUp), playable(band, mixUp)]);
-  return (recordBuffers = { key: g, guitar, song: full, band: rest });
+  const result = { key: g, guitar, song: full, band: rest };
+  if (stem.value === g) recordBuffers = result;
+  return result;
 }
 
 let playToken = 0;
