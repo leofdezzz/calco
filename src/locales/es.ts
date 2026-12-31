@@ -134,6 +134,8 @@ export const text = {
   errSeparate: 'El navegador no tiene memoria para separar esta parte. Elige menos duración o cierra pestañas.',
   errQuiet: 'Casi no hay guitarra en esta parte. Mueve el marco y vuelve a calcar.',
   errNam: '{0} no es una captura NAM que este motor pueda cargar.',
+  errNamJson: 'No se puede leer {0}. Puede estar dañado o descargado a medias. Descárgalo otra vez.',
+  errNamShape: '{0} no parece una captura NAM. Elige un archivo .nam hecho con Neural Amp Modeler.',
   errMic: 'El navegador no tiene acceso a tu entrada. Permite el micrófono en esta página y vuelve a elegir «Mi guitarra».',
   errAudio: 'No se ha podido iniciar el audio. Recarga la página y prueba otra vez.',
   errT3k: 'TONE3000 no ha devuelto ningún tono. Ábrelo otra vez para reintentar.',
