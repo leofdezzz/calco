@@ -16,9 +16,19 @@ effect(() => {
 let touched = false;
 for (const type of ['pointerdown', 'keydown', 'drop']) addEventListener(type, () => (touched = true), { once: true });
 
+function markFirstVisit(): boolean {
+  try {
+    if (sessionStorage.getItem('calco-sw')) return false;
+    sessionStorage.setItem('calco-sw', '1');
+    return true;
+  } catch {
+    // Without a persistent guard, reloading could cause a loop.
+    return false;
+  }
+}
+
 // Isolation makes the separator several times faster on the CPU. One reload, first visit only.
-if (!crossOriginIsolated && 'serviceWorker' in navigator && !sessionStorage.getItem('calco-sw')) {
-  sessionStorage.setItem('calco-sw', '1');
+if (!crossOriginIsolated && 'serviceWorker' in navigator && markFirstVisit()) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     // Never throw away something the visitor has started; the next visit gets the speed.
     const idle = stage.value === 'empty' && !opening.value && listening.value === null && !touched;
