@@ -13,6 +13,8 @@ export const text = {
   searchGo: 'Search',
   searching: 'Searching',
   nothing: 'No song by that name. Check the spelling, or try only the title.',
+  moreSongs: 'Show more songs',
+  notListed: 'Not here? Use “{0}” as typed',
   errSearch: 'Could not search for songs. Check your connection, or open an audio file.',
   back: 'Back to the results',
   step1: 'Open it on YouTube and start it at a part where the guitar is clear.',

@@ -185,7 +185,7 @@ export async function listen(found: Found | null) {
     const buffer = await decodeAt(data, MODEL_RATE);
     const s = toStereo(buffer);
     if (activeLevel(mono(s)) < -65) return void fail('errSilentTab');
-    setSong({ ...s, title: found ? `${found.title}, ${found.artist}` : t('tabTitle'), demo: false });
+    setSong({ ...s, title: found ? [found.title, found.artist].filter(Boolean).join(', ') : t('tabTitle'), demo: false });
   } catch (e) {
     if (e instanceof NoTabAudio) fail('errNoTabAudio');
     // Closing the picker is a choice, not an error.
