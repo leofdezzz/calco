@@ -202,6 +202,8 @@ export async function listen(found: Found | null) {
 function setSong(s: Song) {
   const length = s.left.length / MODEL_RATE;
   if (length < 3) return void fail('errShort');
+  // Only when needed: cancelling also drops the loaded separation model.
+  if (stage.value === 'working') cancel();
   stopAll();
   const window = Math.min(16, length);
   // Songs rarely open with the part people want; start on the loudest stretch.
@@ -247,7 +249,10 @@ export function closeSong() {
 // Trace
 
 let separator: Worker | null = null;
+/** Changes when a trace starts or is cancelled, so a late analysis cannot land on another song. */
+let traceToken = 0;
 export function cancel() {
+  traceToken++;
   separator?.terminate();
   separator = null;
   if (stage.value === 'working') stage.value = 'song';
@@ -271,6 +276,7 @@ export function trace() {
   };
   w.onerror = broke;
   w.onmessage = (e: MessageEvent<SeparateReply>) => {
+    if (separator !== w) return;
     const m = e.data;
     if (m.type === 'download') progress.value = { text: t('download', Math.floor(m.done * 100)), value: m.done };
     else if (m.type === 'starting') {
@@ -284,16 +290,14 @@ export function trace() {
       console.error('Separation failed:', m.message);
       broke();
     } else {
-      void finishTrace({ left: m.left, right: m.right }, r).catch(() => {
-        stage.value = 'song';
-        fail('errAudio');
-      });
+      void finishTrace({ left: m.left, right: m.right }, r).catch(() => fail('errAudio'));
     }
   };
   w.postMessage({ left: cut.left, right: cut.right, cpu: new URLSearchParams(location.search).has('cpu') });
 }
 
 async function finishTrace(guitar: Stereo, r: { start: number; length: number }) {
+  const token = ++traceToken;
   progress.value = { text: t('matching'), value: null };
   stage.value = 'working';
   const mix = mono(slice(song.value!, r));
@@ -301,8 +305,17 @@ async function finishTrace(guitar: Stereo, r: { start: number; length: number })
     stage.value = 'song';
     return void fail('errQuiet');
   }
-  const audio = mono(await resample(guitar));
-  const res = await ask<MatchReply>({ type: 'match', audio });
+  let res: MatchReply;
+  try {
+    const audio = mono(await resample(guitar));
+    if (token !== traceToken) return;
+    res = await ask<MatchReply>({ type: 'match', audio });
+  } catch (e) {
+    if (token !== traceToken) return;
+    stage.value = 'song';
+    throw e;
+  }
+  if (token !== traceToken) return;
   batch(() => {
     stem.value = guitar;
     tracedRegion.value = r;
