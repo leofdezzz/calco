@@ -1,4 +1,4 @@
-import { useSignal } from '@preact/signals';
+import { batch, signal, useSignal } from '@preact/signals';
 import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
 import { CABS, RIFFS } from '../catalog';
 import { BANDS, center } from '../dsp/features';
@@ -7,7 +7,7 @@ import { ampBlurb, lang, languages, num, setLang, t } from '../i18n';
 import * as s from '../store';
 import { DELAY_MAX, DELAY_MIN } from '../share';
 import { canListen } from '../audio/listen';
-import { searchSongs, youtubeUrl, type Found } from '../search';
+import { searchSongs, typedSong, youtubeUrl, type Found } from '../search';
 import { readStart, showTime, type StartError } from '../parse-time';
 import { t3kEnabled } from '../tone3000';
 import { AmpDrawing } from './AmpDrawing';
@@ -202,22 +202,33 @@ const submitUrl = () => {
   return link && `${REPO}/issues/new?${new URLSearchParams({ template: 'sound.yml', title: `Sound: ${title}`, link })}`;
 };
 
+const FIRST_RESULTS = 6;
+const MORE_RESULTS = 12;
+// The last search outlives the finder, so leaving a song brings its results back.
+const text = signal('');
+const searched = signal('');
+const found = signal<Found[] | null>(null);
+const shown = signal(FIRST_RESULTS);
+const state = signal<'idle' | 'busy' | 'failed'>('idle');
+let request: AbortController | null = null;
+
 function Finder() {
-  const text = useSignal('');
-  const found = useSignal<Found[] | null>(null);
-  const state = useSignal<'idle' | 'busy' | 'failed'>('idle');
   const chosen = useSignal<Found | null>(null);
-  const request = useRef<AbortController | null>(null);
   const search = async (e: Event) => {
     e.preventDefault();
     if (!text.value.trim()) return;
-    request.current?.abort();
-    const mine = (request.current = new AbortController());
+    request?.abort();
+    const mine = (request = new AbortController());
     chosen.value = null;
+    searched.value = text.value.trim();
     state.value = 'busy';
     try {
-      found.value = await searchSongs(text.value, mine.signal);
-      state.value = 'idle';
+      const songs = await searchSongs(searched.value, mine.signal);
+      batch(() => {
+        found.value = songs;
+        shown.value = FIRST_RESULTS;
+        state.value = 'idle';
+      });
     } catch {
       if (mine.signal.aborted) return;
       found.value = null;
@@ -229,6 +240,18 @@ function Finder() {
   const details = useRef<HTMLParagraphElement>(null);
   const returnTo = useRef<Found | null>(null);
   const result = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const firstNew = useRef<number | null>(null);
+  const more = () => {
+    firstNew.current = shown.value;
+    shown.value += MORE_RESULTS;
+  };
+  useEffect(() => {
+    if (firstNew.current === null) return;
+    list.current?.querySelectorAll('button')[firstNew.current]?.focus();
+    firstNew.current = null;
+  }, [shown.value]);
+  const back = returnTo.current;
   useEffect(() => {
     if (pick) details.current?.focus();
     else if (returnTo.current) {
@@ -251,10 +274,10 @@ function Finder() {
         {state.value === 'idle' && found.value?.length === 0 && <p>{t('nothing')}</p>}
       </div>
       {state.value === 'idle' && !pick && !!found.value?.length && (
-        <ul class="results">
-          {found.value.map((f) => (
+        <ul class="results" ref={list}>
+          {found.value.slice(0, shown.value).map((f) => (
             <li key={`${f.title}|${f.artist}|${f.year}`}>
-              <button ref={returnTo.current === f ? result : undefined} onClick={() => (chosen.value = f)}>
+              <button ref={back === f ? result : undefined} onClick={() => (chosen.value = f)}>
                 <strong>{f.title}</strong>
                 <span>{f.artist}</span>
                 <span class="year">{f.year}</span>
@@ -262,6 +285,12 @@ function Finder() {
             </li>
           ))}
         </ul>
+      )}
+      {!pick && (state.value === 'failed' || (state.value === 'idle' && found.value)) && (
+        <div class="results-foot">
+          {state.value === 'idle' && found.value!.length > shown.value && <button onClick={more}>{t('moreSongs')}</button>}
+          <button class="plain" ref={back && !found.value?.includes(back) ? result : undefined} onClick={() => (chosen.value = typedSong(searched.value))}>{t('notListed', searched.value)}</button>
+        </div>
       )}
       {pick && (
         <div class="listen">

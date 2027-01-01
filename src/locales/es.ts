@@ -11,6 +11,8 @@ export const text = {
   searchGo: 'Buscar',
   searching: 'Buscando',
   nothing: 'No hay ninguna canción con ese nombre. Revisa cómo está escrito o prueba solo con el título.',
+  moreSongs: 'Ver más canciones',
+  notListed: '¿No está? Usar «{0}» tal cual',
   errSearch: 'No se han podido buscar canciones. Revisa la conexión o abre un archivo de audio.',
   back: 'Volver a los resultados',
   step1: 'Ábrela en YouTube y ponla en una parte donde la guitarra se oiga clara.',
